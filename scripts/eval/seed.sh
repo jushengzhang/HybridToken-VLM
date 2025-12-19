@@ -1,23 +1,22 @@
 #!/bin/bash
-export CUDA_VISIBLE_DEVICES="7"
-# export CUDA_VISIBLE_DEVICES="4,5,6,7"
+export CUDA_VISIBLE_DEVICES="0,1,2,3"
 
 gpu_list="${CUDA_VISIBLE_DEVICES:-0}"
 IFS=',' read -ra GPULIST <<< "$gpu_list"
 
 CHUNKS=${#GPULIST[@]}
 
-CKPT="voco_llama"
+CKPT="llava-v1.5-7b_htc_vlm"
 
 for IDX in $(seq 0 $((CHUNKS-1))); do
     CUDA_VISIBLE_DEVICES=${GPULIST[$IDX]} python -m llava.eval.model_vqa_loader \
-        --model-path voco_llama_ckpt \
-        --question-file ./playground/data/eval/seed_bench/llava-seed-bench-polish.jsonl \
+        --model-path ./checkpoints/llava-v1.5-7b_htc_vlm \
+        --question-file ./playground/data/eval/seed_bench/llava-seed-bench.jsonl \
         --image-folder ./playground/data/eval/seed_bench \
         --answers-file ./playground/data/eval/seed_bench/answers/$CKPT/${CHUNKS}_${IDX}.jsonl \
         --num-chunks $CHUNKS \
         --chunk-idx $IDX \
-        --voco_num 2 \
+        --voco_num 1 \
         --temperature 0 \
         --conv-mode vicuna_v1 &
 done
@@ -38,5 +37,5 @@ done
 python scripts/convert_seed_for_submission.py \
     --annotation-file ./playground/data/eval/seed_bench/SEED-Bench.json \
     --result-file $output_file \
-    --result-upload-file ./playground/data/eval/seed_bench/answers_upload/voco_llama.jsonl
+    --result-upload-file ./playground/data/eval/seed_bench/answers_upload/llava-v1.5-7b_htc_vlm.jsonl
 

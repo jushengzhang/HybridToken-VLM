@@ -37,6 +37,7 @@ from llava.model import *
 from llava.mm_utils import tokenizer_image_token
 
 from PIL import Image
+from ..model.MGVQQuantizer import MGVQQuantizer
 
 
 local_rank = None
@@ -440,7 +441,7 @@ def preprocess_v1(
     # token num
     if has_image:
         maybe_voco_str = "".join(
-            ["<voco>" for _ in range(2)]
+            ["<voco>" for _ in range(1)]
         )
         # conversations = [f"<image>\n{maybe_voco_str}\n" + conversations[0].replace("<image>\n", '')]
         conversations = [f"<image>\n{maybe_voco_str}\n" + conversations[0].replace("<image>", '').replace("\n", '')]
@@ -794,8 +795,16 @@ def make_supervised_data_module(tokenizer: transformers.PreTrainedTokenizer,
                 data_collator=data_collator)
 
 
+def freeze_quantizer(model, enable=True):
+    for n, p in model.named_parameters():
+        if n.startswith("image_quantizer."):
+            p.requires_grad_(not enable)
+
+
 def train(attn_implementation=None):
     global local_rank
+    
+    image_quantizer = MGVQQuantizer()
 
     parser = transformers.HfArgumentParser(
         (ModelArguments, DataArguments, TrainingArguments))
@@ -982,6 +991,12 @@ def train(attn_implementation=None):
     data_module = make_supervised_data_module(tokenizer=tokenizer,
                                               data_args=data_args,
                                               voco_token=voco_token)
+    
+    
+    model.image_quantizer = image_quantizer
+    model.image_quantizer.model.to(device=model.device, dtype=model.dtype)
+    
+    freeze_quantizer(model)
     trainer = LLaVATrainer(model=model,
                     tokenizer=tokenizer,
                     args=training_args,

@@ -18,6 +18,7 @@ from typing import List, Optional, Tuple, Union
 import torch
 import torch.nn as nn
 from torch.nn import CrossEntropyLoss
+import torch.nn.functional as F
 
 from transformers import AutoConfig, AutoModelForCausalLM, \
                          LlamaConfig, LlamaModel
@@ -268,12 +269,21 @@ class LlamaModel(LlamaPreTrainedModel):
             # the manual implementation that requires a 4D causal mask in all cases.
             _2d_attention_mask_b = attention_mask
 
-            attention_mask = _prepare_4d_causal_attention_mask_for_sdpa(
-                attention_mask,
-                (batch_size, seq_length),
-                inputs_embeds,
-                past_key_values_length,
-            )
+            if self.training:
+                attention_mask = _prepare_4d_causal_attention_mask_for_sdpa(
+                    attention_mask,
+                    (batch_size, seq_length),
+                    inputs_embeds,
+                    past_key_values_length,
+                )
+                
+            else:
+                attention_mask = _prepare_4d_causal_attention_mask_for_sdpa(
+                    attention_mask,
+                    (batch_size, seq_length + past_key_values_length),   # Changed from (batch_size, seq_length) to ensure generating the whole mask
+                    inputs_embeds,  # Only uses .dtype and isinstance, so passing this has no impact
+                    0,  # Changed from past_key_values_length
+                )
 
             mask_type = attention_mask.dtype
             mask_min = torch.finfo(mask_type).min
@@ -301,6 +311,9 @@ class LlamaModel(LlamaPreTrainedModel):
             attention_mask = _prepare_4d_causal_attention_mask(
                 attention_mask, (batch_size, seq_length), inputs_embeds, past_key_values_length
             )
+
+        if not self.training:
+            attention_mask = attention_mask[:,:,-seq_length:,:]
 
         # embed positions
         hidden_states = inputs_embeds
@@ -382,6 +395,19 @@ class LlavaLlamaForCausalLM(LlamaPreTrainedModel, LlavaMetaForCausalLM):
 
         # Initialize weights and apply final processing
         self.post_init()
+              
+        self.image_quantizer = None
+        # NOTE: Use this projector when the number of voco tokens is 1.
+        self.projector = nn.Sequential(
+            nn.Linear(14112, 16384), nn.GELU(),
+            nn.Linear(16384, 16384)
+        ) 
+
+        # NOTE: Use this projector when the number of voco tokens is >= 64.
+        # self.projector = nn.Sequential(
+        #     nn.Linear(14112, 32768), nn.GELU(),
+        #     nn.Linear(32768, 16384)
+        # )
 
     def get_model(self):
         return self.model

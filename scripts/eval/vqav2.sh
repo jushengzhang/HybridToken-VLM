@@ -7,16 +7,16 @@ IFS=',' read -ra GPULIST <<< "$gpu_list"
 CHUNKS=${#GPULIST[@]}
 echo "CHUNKS: $CHUNKS"
 
-CKPT="voco_llama"
+CKPT="llava-v1.5-7b_htc_vlm"
 SPLIT="llava_vqav2_mscoco_test-dev2015"
 
 for IDX in $(seq 0 $((CHUNKS-1))); do
     CUDA_VISIBLE_DEVICES=${GPULIST[$IDX]} python -m llava.eval.model_vqa_loader \
-        --model-path voco_llama_ckpt \
+        --model-path ./checkpoints/llava-v1.5-7b_htc_vlm \
         --question-file ./playground/data/eval/vqav2/$SPLIT.jsonl \
-        --image-folder /group/40033/public_datasets/coco/test2015 \
+        --image-folder ./playground/data/eval/vqav2/test2015 \
         --answers-file ./playground/data/eval/vqav2/answers/$SPLIT/$CKPT/${CHUNKS}_${IDX}.jsonl \
-        --voco_num 2 \
+        --voco_num 1 \
         --num-chunks $CHUNKS \
         --chunk-idx $IDX \
         --temperature 0 \

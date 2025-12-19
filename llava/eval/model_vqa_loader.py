@@ -92,6 +92,9 @@ def eval_model(args):
     model_path = os.path.expanduser(args.model_path)
     model_name = get_model_name_from_path(model_path)
     tokenizer, model, image_processor, context_len = load_pretrained_model(model_path, args.model_base, model_name, llava_model="initial")
+    from ..model.MGVQQuantizer import MGVQQuantizer
+    model.image_quantizer = MGVQQuantizer()
+    model.image_quantizer.model.to(device=model.device, dtype=model.dtype)
 
     print("*************", len(tokenizer))
 
@@ -124,8 +127,7 @@ def eval_model(args):
                 top_p=args.top_p,
                 num_beams=args.num_beams,
                 max_new_tokens=args.max_new_tokens,
-                use_cache=True)
-
+                use_cache=True)        
         outputs = tokenizer.batch_decode(output_ids, skip_special_tokens=True)[0].strip()
 
         ans_id = shortuuid.uuid()

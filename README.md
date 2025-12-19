@@ -1,46 +1,36 @@
-# VoCo-LLaMA: Towards Vision Compression with Large Language Models
+# HybridToken-VLM: Hybrid Token Compression for Vision-Language Models
 
-[Xubing Ye](https://yxxxb.github.io/), [Yukang Gan](https://scholar.google.com/citations?user=8rltp9AAAAAJ&hl=zh-CN), [Xiaoke Huang](https://xk-huang.github.io/), [Yixiao Ge](https://geyixiao.com/), [Yansong Tang](https://andytang15.github.io)
+[Jusheng Zhang](), [Xiaoyang Guo](), [Kaitong Cai](), [Qinhan Lv](), [Yijia Fan](), [Wenhao Chai](), [Jian Wang](), [Keze Wang]()
 
 <p align="left">
-  <a href='https://arxiv.org/abs/2406.12275v2'>
+  <a href='https://arxiv.org/abs/2512.08240'>
   <img src='https://img.shields.io/badge/Arxiv-2406.12275-A42C25?style=flat&logo=arXiv&logoColor=A42C25'></a> 
-  <a href='https://arxiv.org/pdf/2406.12275v2'>
+  <a href='https://arxiv.org/pdf/2512.08240'>
   <img src='https://img.shields.io/badge/Paper-PDF-purple?style=flat&logo=arXiv&logoColor=yellow'></a> 
-  <a href='https://yxxxb.github.io/VoCo-LLaMA-page/'>
-  <img src='https://img.shields.io/badge/Project-Page-%23df5b46?style=flat&logo=Google%20chrome&logoColor=%23df5b46'></a> 
 </p>
 
 ## TL;DR
 
-We propose VoCo-LLaMA, the first approach to compress vision tokens using LLMs. By fully utilizing the LLMs' understanding paradigm of vision tokens, our method can compress hundreds of vision tokens into a single VoCo token, while minimizing visual information loss.
+HTC-VLM is a hybrid token compression method that disentangles semantic anchors (discrete MGVQ tokens) from appearance (continuous ViT patch features) and compresses their hybrid representation into a single `<voco>` token. By preserving both high-level semantics and fine-grained details, HTC-VLM reduces token and compute costs while maintaining grounded visual understanding. It provides a practical path to scale vision–language models.
 
-VoCo-LLaMA demonstrates the ability to understand video through continuous training using time-series compressed token sequences of video frames.
-
-VoCo-LLaMA presents a promising way to unlock the full potential of VLMs' contextual window.
-
-![image](https://i.imgur.com/wznshA6.jpeg)
-
-## News
-
-- [x] **[2024/06/17]** Upload paper and release vision compression code.
+![pipeline](./assets/pipeline.png)
 
 ## Preparation
 
 ### Install
 
-1. Clone this repository and navigate to VoCo-LLaMA folder
+1. Clone this repository and navigate to HTC-VLM folder
 
 ```bash
-git clone https://github.com/Yxxxb/VoCo-LLaMA.git
-cd VoCo-LLaMA
+git clone https://xxxx/HTC-VLM.git
+cd HTC-VLM
 ```
 
 2. Install Package
 
 ```Shell
-conda create -n voco_llama python=3.10 -y
-conda activate voco_llama
+conda create -n htc_vlm python=3.10 -y
+conda activate htc_vlm
 pip install --upgrade pip  # enable PEP 660 support
 pip install -e .
 ```
@@ -50,12 +40,14 @@ pip install -e .
 ```
 pip install -e ".[train]"
 pip install flash-attn --no-build-isolation
-cp VoCo-LLaMA/llava/model/language_model/cache_py/modeling_attn_mask_utils.py /data/miniconda3/envs/voco_llama/lib/python3.10/site-packages/transformers/modeling_attn_mask_utils.py
+cp HTC-VLM/llava/model/language_model/cache_py/modeling_attn_mask_utils.py /data/miniconda3/envs/htc_vlm/lib/python3.10/site-packages/transformers/modeling_attn_mask_utils.py
 ```
 
 ### Data and Pre-trained weights
 
-VoCo-LLaMA training requires only visual instruction fine-tuning. Please download the aligned LLaVA checkpoints ([base LLM and projection layers](https://github.com/haotian-liu/LLaVA/blob/main/docs/MODEL_ZOO.md)). Please download the annotation of the LLaVA instruction tuning data [llava_v1_5_mix665k.json](https://huggingface.co/datasets/liuhaotian/LLaVA-Instruct-150K/blob/main/llava_v1_5_mix665k.json), and download the images from constituting datasets:
+HTC-VLM only requires visual instruction fine-tuning. Download the compatible LLaVA checkpoints (base LLM and projection layers) from the LLaVA model zoo: [MODEL_ZOO.md](https://github.com/haotian-liu/LLaVA/blob/main/docs/MODEL_ZOO.md). In addition, obtain the instruction-tuning annotations file [llava_v1_5_mix665k.json](https://huggingface.co/datasets/liuhaotian/LLaVA-Instruct-150K/blob/main/llava_v1_5_mix665k.json) and the images from the datasets listed below.
+
+Also download the MGVQ checkpoint [mgvq_f16c32_g8.pt](https://huggingface.co/mkjia/MGVQ/blob/main/mgvq_f16c32_g8.pt) and place it at `llava/model/MGVQ/checkpoints/` .
 
 - COCO: [train2017](http://images.cocodataset.org/zips/train2017.zip)
 - GQA: [images](https://downloads.cs.stanford.edu/nlp/data/gqa/images.zip)
@@ -81,9 +73,9 @@ After downloading all of them, organize the data as follows in `./playground/dat
 
 ## Train
 
-VoCo-LLaMA is trained on 8 A100 GPUs with 40GB memory. To train on fewer GPUs, you can reduce the `per_device_train_batch_size` and increase the `gradient_accumulation_steps` accordingly. Always keep the global batch size the same: `per_device_train_batch_size` x `gradient_accumulation_steps` x `num_gpus`. 
+HTC-VLM is trained on 8 A100 GPUs (80GB each). If you have fewer GPUs available, decrease the `per_device_train_batch_size` and compensate by raising `gradient_accumulation_steps` so that the effective global batch size stays constant: `per_device_train_batch_size` × `gradient_accumulation_steps` × `num_gpus`.
 
-Train VoCo-LLaMA with vision instruction tuning by running following command:
+To run vision instruction tuning on your setup, execute:
 
 ```
 bash scripts/finetune.sh
@@ -91,20 +83,21 @@ bash scripts/finetune.sh
 
 ## Evaluation
 
-There are evaluations about visual understanding we follow the relevant settings in LLaVA. Please refer to the LLaVA official [repository](https://github.com/haotian-liu/LLaVA/blob/main/docs/Evaluation.md) for details of data setup and testing.
+We evaluate visual understanding using the same protocols as LLaVA. For complete instructions on dataset preparation and testing procedures, see the LLaVA repository: [Evaluation.md](https://github.com/haotian-liu/LLaVA/blob/main/docs/Evaluation.md).
 
 ## Citation
 
 If you find this work useful, please consider citing our paper:
 
 ```bash
-@InProceedings{Ye_2025_CVPR,
-    author    = {Ye, Xubing and Gan, Yukang and Huang, Xiaoke and Ge, Yixiao and Tang, Yansong},
-    title     = {VoCo-LLaMA: Towards Vision Compression with Large Language Models},
-    booktitle = {Proceedings of the Computer Vision and Pattern Recognition Conference (CVPR)},
-    month     = {June},
-    year      = {2025},
-    pages     = {29836-29846}
+@misc{zhang2025hybridtokenvlmhybridtokencompression,
+      title={HybridToken-VLM: Hybrid Token Compression for Vision-Language Models}, 
+      author={Jusheng Zhang and Xiaoyang Guo and Kaitong Cai and Qinhan Lv and Yijia Fan and Wenhao Chai and Jian Wang and Keze Wang},
+      year={2025},
+      eprint={2512.08240},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2512.08240}, 
 }
 ```
 
@@ -112,8 +105,8 @@ If you find this work useful, please consider citing our paper:
 
 ## Acknowledgement
 
-- [LLaVA](https://github.com/haotian-liu/LLaVA): the codebase we built upon.
-- [Vicuna](https://github.com/lm-sys/FastChat): our base model Vicuna-7B that has the amazing language capabilities!
+- [LLaVA](https://github.com/haotian-liu/LLaVA), [VoCo-LLaMA](https://github.com/Yxxxb/VoCo-LLaMA): the projects we built upon and adapted from.
+- [Vicuna](https://github.com/lm-sys/FastChat): our base model (Vicuna‑7B), which provides strong language capabilities.
 
 
 

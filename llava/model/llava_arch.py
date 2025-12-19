@@ -201,6 +201,19 @@ class LlavaMetaForCausalLM(ABC):
                 raise ValueError(f"Unexpected mm_patch_merge_type: {self.config.mm_patch_merge_type}")
         else:
             image_features = self.encode_images(images) 
+            
+        discrete_embeds = self.projector(self.image_quantizer(images))
+        discrete_embeds = discrete_embeds.view(discrete_embeds.size(0), -1, image_features[0].size(-1))
+        
+        new_image_features = []
+        for idx, cf in enumerate(image_features):
+            de = discrete_embeds[idx]  # [num_tokens, dim]
+
+            new_cf = torch.cat([de, cf], dim=0)
+            new_image_features.append(new_cf)
+
+        image_features = new_image_features
+        discrete_id_nums = discrete_embeds.shape[1]  # num_tokens         
 
         # TODO: image start / end is not implemented here to support pretraining.
         if getattr(self.config, 'tune_mm_mlp_adapter', False) and getattr(self.config, 'mm_use_im_start_end', False):
@@ -230,12 +243,12 @@ class LlavaMetaForCausalLM(ABC):
         voco_loc_back = []
 
         for l in input_ids:
-            indices = (l == 32000).nonzero(as_tuple=True)[0]
+            indices = ((l == 32000)).nonzero(as_tuple=True)[0]
             if indices.size(0) > 0:
                 # token num
-                voco_num = 2
+                voco_num = 1
                 assert indices.size(0) == voco_num
-                indices = l.size(0) - 1 - indices
+                indices = l.size(0) - 1 - indices               
                 voco_loc_back.append(indices.tolist())
 
         new_input_embeds = []
