@@ -1,5 +1,7 @@
 # HybridToken-VLM: Hybrid Token Compression for Vision-Language Models
 
+## CVPR 2026
+
 [Jusheng Zhang](), [Xiaoyang Guo](), [Kaitong Cai](), [Qinhan Lv](), [Yijia Fan](), [Wenhao Chai](), [Jian Wang](), [Keze Wang]()
 
 <p align="left">
